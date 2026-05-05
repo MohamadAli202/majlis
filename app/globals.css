@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background-color: #0b1120;
+    color: #e5e7eb;
+  }
+  ::selection {
+    background-color: rgba(191, 163, 122, 0.4);
+  }
+  :focus-visible {
+    outline: 2px solid #bfa37a;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-navy-300 shadow-gold transition hover:bg-gold-300 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-gold/40 bg-transparent px-5 py-3 text-sm font-semibold text-gold transition hover:border-gold hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ash-200 transition hover:bg-white/5 hover:text-white;
+  }
+  .input {
+    @apply w-full rounded-lg border border-white/10 bg-navy-100 px-3 py-2.5 text-sm text-white placeholder:text-ash-400 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-gold/30;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ash-300;
+  }
+  .panel {
+    @apply rounded-2xl border border-white/10 bg-navy-100/80 p-5 shadow-soft backdrop-blur-sm;
+  }
+  .panel-tight {
+    @apply rounded-xl border border-white/10 bg-navy-100/60 p-4 shadow-soft;
+  }
+  .pill {
+    @apply inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gold;
+  }
+  .divider {
+    @apply h-px w-full bg-white/10;
+  }
+  .gold-text {
+    background-image: linear-gradient(135deg, #dfcba0 0%, #bfa37a 50%, #dfcba0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
