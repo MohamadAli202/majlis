@@ -88,9 +88,19 @@ export default function SignupForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign up failed.");
-      show(`Welcome to Majlis, ${data.user.name.split(" ")[0]}!`, "success");
-      router.replace("/");
-      router.refresh();
+      const firstName = (data.user?.name || data.user?.email || "you")
+        .split(" ")[0]
+        .split("@")[0];
+      if (data.session) {
+        // Supabase email-confirmation disabled — we're already signed in.
+        show(`Welcome to Majlis, ${firstName}!`, "success");
+        router.replace("/");
+        router.refresh();
+      } else {
+        // Email confirmation required — pause and ask the user to verify.
+        show("Check your inbox to confirm your account.", "info");
+        router.replace("/login?just-signed-up=1");
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign up failed.";
       setError(msg);

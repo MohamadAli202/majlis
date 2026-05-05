@@ -4,9 +4,13 @@ import {
   bookingsForDate,
   bookingsForVenueOnDate,
   getSlotOverride,
+  listSlotOverrides,
+  setSlotAvailable,
+  listBookings,
 } from "@/lib/store";
-import { getVenue, VENUES } from "@/lib/venues";
+import { getVenue, getVenues } from "@/lib/venues.server";
 import { HIGH_DEMAND_THRESHOLD } from "@/lib/pricing";
+import type { Booking } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -22,19 +26,38 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const venueId = searchParams.get("venue");
   const range = Number(searchParams.get("range") ?? "60");
-  const horizon = Number.isFinite(range) ? Math.min(Math.max(range, 14), 120) : 60;
+  const horizon = Number.isFinite(range)
+    ? Math.min(Math.max(range, 14), 120)
+    : 60;
   const dates = nDaysFromToday(horizon);
 
+  // Load everything once, then derive per-day slices in memory.
+  // This avoids hitting Supabase 60+ times for a single page paint.
+  const [allBookings, overrides] = await Promise.all([
+    listBookings(),
+    listSlotOverrides(),
+  ]);
+
+  const activeBookings = allBookings.filter((b) => b.status !== "cancelled");
+
+  function bookingsOnDate(date: string): Booking[] {
+    return activeBookings.filter(
+      (b) => b.dateStart <= date && date <= b.dateEnd
+    );
+  }
+
   if (venueId) {
-    const venue = getVenue(venueId);
+    const venue = await getVenue(venueId);
     if (!venue) {
       return NextResponse.json({ error: "Unknown venue." }, { status: 400 });
     }
 
     const days: DaySummary[] = dates.map((d) => {
-      const venueBookings = bookingsForVenueOnDate(venueId, d);
-      const dayBookings = bookingsForDate(d);
-      const override = getSlotOverride(venueId, d);
+      const dayBookings = bookingsOnDate(d);
+      const venueBookings = dayBookings.filter((b) => b.venueId === venueId);
+      const override = overrides.find(
+        (o) => o.venueId === venueId && o.date === d
+      );
       const isClosed = override !== undefined && !override.isAvailable;
       const fullDayBlocked = venueBookings.some(
         (b) => b.timeSlot === "full-day"
@@ -48,21 +71,22 @@ export async function GET(req: Request) {
       };
     });
 
-    return NextResponse.json({
-      venueId,
-      venueName: venue.name,
-      days,
-    });
+    return NextResponse.json({ venueId, venueName: venue.name, days });
   }
 
   // No venue → summary across all venues
-  const summary = VENUES.map((v) => ({
+  const venues = await getVenues();
+  const summary = venues.map((v) => ({
     venueId: v.id,
     name: v.name,
     days: dates.map((d) => {
-      const override = getSlotOverride(v.id, d);
+      const override = overrides.find(
+        (o) => o.venueId === v.id && o.date === d
+      );
       const isClosed = override !== undefined && !override.isAvailable;
-      const venueBookings = bookingsForVenueOnDate(v.id, d);
+      const venueBookings = bookingsOnDate(d).filter(
+        (b) => b.venueId === v.id
+      );
       return {
         date: d,
         isClosed,
@@ -75,14 +99,13 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { setSlotAvailable } = await import("@/lib/store");
   let body: { venueId?: string; date?: string; isAvailable?: boolean };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  if (!body.venueId || !getVenue(body.venueId)) {
+  if (!body.venueId || !(await getVenue(body.venueId))) {
     return NextResponse.json({ error: "Unknown venue." }, { status: 400 });
   }
   if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
@@ -94,6 +117,12 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  setSlotAvailable(body.venueId, body.date, body.isAvailable);
+  await setSlotAvailable(body.venueId, body.date, body.isAvailable);
   return NextResponse.json({ ok: true });
 }
+
+// Silence unused-import warnings for helpers no longer called directly.
+// (They're still re-exported in case admin pages add fine-grained reads.)
+void bookingsForDate;
+void bookingsForVenueOnDate;
+void getSlotOverride;

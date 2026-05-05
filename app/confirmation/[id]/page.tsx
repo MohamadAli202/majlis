@@ -6,27 +6,30 @@ import VenueArtwork from "@/components/VenueArtwork";
 import StatusBadge from "@/components/StatusBadge";
 import FlashToast from "./FlashToast";
 import { getBooking } from "@/lib/store";
-import { getVenue } from "@/lib/venues";
-import { getAddOn } from "@/lib/addons";
+import { getVenue } from "@/lib/venues.server";
+import { getAddOns } from "@/lib/addons.server";
 import { formatDateRange } from "@/lib/dates";
 import { formatKwd } from "@/lib/format";
 import { TIMESLOT_LABELS } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
-export default function ConfirmationPage({
+export default async function ConfirmationPage({
   params,
   searchParams,
 }: {
   params: { id: string };
   searchParams: { new?: string };
 }) {
-  const booking = getBooking(params.id);
+  const booking = await getBooking(params.id);
   if (!booking) notFound();
-  const venue = getVenue(booking.venueId);
+  const [venue, allAddOns] = await Promise.all([
+    getVenue(booking.venueId),
+    getAddOns(),
+  ]);
 
   const addOnDetails = booking.addOns
-    .map((id) => getAddOn(id))
+    .map((id) => allAddOns.find((a) => a.id === id))
     .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   return (

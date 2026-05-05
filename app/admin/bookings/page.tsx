@@ -3,8 +3,8 @@ import BookingsTable from "./BookingsTable";
 
 export const dynamic = "force-dynamic";
 
-export default function BookingsListPage() {
-  const bookings = listBookings();
+export default async function BookingsListPage() {
+  const bookings = await listBookings();
   return (
     <div className="space-y-5">
       <header className="space-y-1">

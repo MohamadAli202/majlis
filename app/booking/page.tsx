@@ -2,25 +2,29 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AIAssistant from "@/components/AIAssistant";
 import BookingPicker from "./BookingPicker";
-import { VENUES, getVenue } from "@/lib/venues";
-import { ADD_ONS } from "@/lib/addons";
+import { getVenue, getVenues } from "@/lib/venues.server";
+import { getAddOns } from "@/lib/addons.server";
 import { listBookings, listSlotOverrides } from "@/lib/store";
 import { nDaysFromToday } from "@/lib/dates";
 import type { VenueType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default function BookingPage({
+export default async function BookingPage({
   searchParams,
 }: {
   searchParams: { venue?: string; type?: string };
 }) {
   const horizon = nDaysFromToday(60);
-  const allBookings = listBookings();
-  const overrides = listSlotOverrides();
+  const [allBookings, overrides, venues, addOns] = await Promise.all([
+    listBookings(),
+    listSlotOverrides(),
+    getVenues(),
+    getAddOns(),
+  ]);
 
   // Per-venue calendar data
-  const venueAvailability = VENUES.map((v) => {
+  const venueAvailability = venues.map((v) => {
     const bookedFullDay = new Set<string>();
     const closed = new Set<string>();
     for (const b of allBookings) {
@@ -54,7 +58,7 @@ export default function BookingPage({
     .map(([d]) => d);
 
   const initialVenue = searchParams.venue
-    ? getVenue(searchParams.venue)?.id
+    ? (await getVenue(searchParams.venue))?.id
     : undefined;
   const initialType = (searchParams.type as VenueType | undefined) ?? undefined;
 
@@ -75,8 +79,8 @@ export default function BookingPage({
           </header>
 
           <BookingPicker
-            venues={VENUES}
-            addOns={ADD_ONS}
+            venues={venues}
+            addOns={addOns}
             venueAvailability={venueAvailability}
             highDemandDates={highDemandDates}
             initialVenueId={initialVenue}

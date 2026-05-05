@@ -1,6 +1,6 @@
-import { ADD_ONS, getAddOn } from "./addons";
+import { ADD_ONS, getAddOnSync } from "./addons";
 import { daysBetween, isWeekend } from "./dates";
-import { getVenue } from "./venues";
+import { getVenueSync } from "./venues";
 import type { PriceBreakdown, TimeSlot } from "./types";
 
 export const WEEKEND_UPLIFT = 0.25;
@@ -31,7 +31,7 @@ interface CalcInput {
 }
 
 export function calculatePriceSync(input: CalcInput): PriceBreakdown {
-  const venue = getVenue(input.venueId);
+  const venue = getVenueSync(input.venueId);
   if (!venue) throw new Error(`Unknown venue: ${input.venueId}`);
   if (input.dateEnd < input.dateStart) {
     throw new Error("End date must be on or after start date.");
@@ -68,7 +68,7 @@ export function calculatePriceSync(input: CalcInput): PriceBreakdown {
 
   const addOnLines = input.addOns
     .map((id) => {
-      const a = getAddOn(id);
+      const a = getAddOnSync(id);
       if (!a) return null;
       const price = a.perDay ? a.price * days.length : a.price;
       return { id: a.id, name: a.name, price: round3(price) };

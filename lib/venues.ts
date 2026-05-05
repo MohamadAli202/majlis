@@ -4,6 +4,13 @@ import type { Venue, VenueType } from "./types";
 const u = (id: string, w = 1400) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
 
+/**
+ * Authoritative catalog seed. Mirrored to Supabase via supabase/schema.sql.
+ *
+ * At runtime we read from the `venues` table; this constant array is used as
+ * a graceful fallback when Supabase is unreachable, empty, or the schema
+ * hasn't been applied yet — so the app keeps rendering instead of failing.
+ */
 export const VENUES: Venue[] = [
   {
     id: "al-murjan-grand",
@@ -21,11 +28,11 @@ export const VENUES: Venue[] = [
     ],
     image: "murjan",
     gallery: [
-      u("1519741497674-611481863552"), // candle-lit reception
-      u("1530023367847-a683933f4172"), // chandelier ballroom
-      u("1519225421980-715cb0215aed"), // wedding reception
-      u("1464366400600-7168b8af9bc3"), // wedding aisle
-      u("1535139262971-c51845709a48"), // banquet table
+      u("1519741497674-611481863552"),
+      u("1530023367847-a683933f4172"),
+      u("1519225421980-715cb0215aed"),
+      u("1464366400600-7168b8af9bc3"),
+      u("1535139262971-c51845709a48"),
     ],
     supportsTimeSlots: false,
   },
@@ -45,10 +52,10 @@ export const VENUES: Venue[] = [
     ],
     image: "yasmin",
     gallery: [
-      u("1519167758481-83f550bb49b3"), // outdoor wedding setup
-      u("1464366400600-7168b8af9bc3"), // aisle with flowers
-      u("1492684223066-81342ee5ff30"), // event lighting
-      u("1519741497674-611481863552"), // candle reception
+      u("1519167758481-83f550bb49b3"),
+      u("1464366400600-7168b8af9bc3"),
+      u("1492684223066-81342ee5ff30"),
+      u("1519741497674-611481863552"),
     ],
     supportsTimeSlots: false,
   },
@@ -68,10 +75,10 @@ export const VENUES: Venue[] = [
     ],
     image: "pearl",
     gallery: [
-      u("1505373877841-8d25f7d46678"), // auditorium
-      u("1540575467063-178a50c2df87"), // modern auditorium
-      u("1556761175-5973dc0f32e7"),    // keynote stage
-      u("1517245386807-bb43f82c33c4"), // engaged audience
+      u("1505373877841-8d25f7d46678"),
+      u("1540575467063-178a50c2df87"),
+      u("1556761175-5973dc0f32e7"),
+      u("1517245386807-bb43f82c33c4"),
     ],
     supportsTimeSlots: true,
   },
@@ -91,10 +98,10 @@ export const VENUES: Venue[] = [
     ],
     image: "salam",
     gallery: [
-      u("1540575467063-178a50c2df87"), // auditorium
-      u("1505373877841-8d25f7d46678"), // theater seating
-      u("1515187029135-18ee286d815b"), // speaker on stage
-      u("1517245386807-bb43f82c33c4"), // audience
+      u("1540575467063-178a50c2df87"),
+      u("1505373877841-8d25f7d46678"),
+      u("1515187029135-18ee286d815b"),
+      u("1517245386807-bb43f82c33c4"),
     ],
     supportsTimeSlots: true,
   },
@@ -109,15 +116,15 @@ export const VENUES: Venue[] = [
     highlights: [
       "Seats up to 20 around an oval table",
       "Soundproofed with private lounge",
-      "55\" interactive display",
+      '55" interactive display',
       "Bonded butler service",
     ],
     image: "diwaniya",
     gallery: [
-      u("1497366216548-37526070297c"), // boardroom with view
-      u("1517457373958-b7bdd4587205"), // executive meeting
-      u("1556761175-5973dc0f32e7"),    // meeting in progress
-      u("1454165804606-c3d57bc86b40"), // polished table
+      u("1497366216548-37526070297c"),
+      u("1517457373958-b7bdd4587205"),
+      u("1556761175-5973dc0f32e7"),
+      u("1454165804606-c3d57bc86b40"),
     ],
     supportsTimeSlots: true,
   },
@@ -137,10 +144,10 @@ export const VENUES: Venue[] = [
     ],
     image: "falcon",
     gallery: [
-      u("1517457373958-b7bdd4587205"), // small meeting room
-      u("1497366811353-6870744d04b2"), // glass-walled suite
-      u("1497366216548-37526070297c"), // executive interior
-      u("1454165804606-c3d57bc86b40"), // table close-up
+      u("1517457373958-b7bdd4587205"),
+      u("1497366811353-6870744d04b2"),
+      u("1497366216548-37526070297c"),
+      u("1454165804606-c3d57bc86b40"),
     ],
     supportsTimeSlots: true,
   },
@@ -160,10 +167,10 @@ export const VENUES: Venue[] = [
     ],
     image: "lab-a",
     gallery: [
-      u("1524178232363-1fb2b075b655"), // workshop
-      u("1517048676732-d65bc937f952"), // classroom
-      u("1531545514256-b1400bc00f31"), // training session
-      u("1543269865-cbf427effbad"),    // instructor with laptop
+      u("1524178232363-1fb2b075b655"),
+      u("1517048676732-d65bc937f952"),
+      u("1531545514256-b1400bc00f31"),
+      u("1543269865-cbf427effbad"),
     ],
     supportsTimeSlots: true,
   },
@@ -183,10 +190,10 @@ export const VENUES: Venue[] = [
     ],
     image: "lab-b",
     gallery: [
-      u("1517048676732-d65bc937f952"), // small classroom
-      u("1543269865-cbf427effbad"),    // instructor
-      u("1555854877-bab0e564b8d5"),    // collaborative workshop
-      u("1524178232363-1fb2b075b655"), // breakout session
+      u("1517048676732-d65bc937f952"),
+      u("1543269865-cbf427effbad"),
+      u("1555854877-bab0e564b8d5"),
+      u("1524178232363-1fb2b075b655"),
     ],
     supportsTimeSlots: true,
   },
@@ -206,21 +213,11 @@ export const VENUE_TYPE_TAGLINE: Record<VenueType, string> = {
   training: "Studios designed for workshops and certifications.",
 };
 
-export function getVenue(id: string): Venue | undefined {
+/**
+ * Synchronous lookup against the in-code constants. Use only from code
+ * paths that genuinely cannot be async (legacy AI mock, pricing fallback).
+ * For Supabase-backed reads use `lib/venues.server.ts` instead.
+ */
+export function getVenueSync(id: string): Venue | undefined {
   return VENUES.find((v) => v.id === id);
-}
-
-export function venuesByType(): {
-  type: VenueType;
-  label: string;
-  tagline: string;
-  venues: Venue[];
-}[] {
-  const types: VenueType[] = ["wedding", "conference", "meeting", "training"];
-  return types.map((t) => ({
-    type: t,
-    label: VENUE_TYPE_LABELS[t],
-    tagline: VENUE_TYPE_TAGLINE[t],
-    venues: VENUES.filter((v) => v.type === t),
-  }));
 }

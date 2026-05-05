@@ -3,12 +3,12 @@ import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function ShellLayout({
+export default async function ShellLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const user = getSessionUser();
+  const user = await getSessionUser();
   return (
     <ShellChrome
       user={

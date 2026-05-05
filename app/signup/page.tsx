@@ -5,10 +5,9 @@ import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function SignupPage() {
-  // Only redirect if the cookie resolves to a live user — a stale cookie
-  // must not block legitimate sign-up attempts.
-  if (getSessionUser()) redirect("/");
+export default async function SignupPage() {
+  // Only redirect if the cookie resolves to a live user.
+  if (await getSessionUser()) redirect("/");
 
   return (
     <AuthShell

@@ -1,35 +1,25 @@
 import Link from "next/link";
-import { VENUES, getVenue, venuesByType } from "@/lib/venues";
+import {
+  ArrowUpRight,
+  Star,
+  Users,
+  Calendar,
+  MapPin,
+} from "lucide-react";
+import { getVenues, venuesByType } from "@/lib/venues.server";
 import { formatKwd } from "@/lib/format";
-import { ArrowUpRight, Star, Users, Calendar, MapPin } from "lucide-react";
+import type { Venue } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const VENUE_IMAGES: Record<string, string> = {
-  "al-murjan-grand":
-    "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1400&q=80",
-  "al-yasmin-pavilion":
-    "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1200&q=80",
-  "pearl-conference-centre":
-    "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=1200&q=80",
-  "al-salam-auditorium":
-    "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80",
-  "diwaniya-boardroom":
-    "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
-  "falcon-suite":
-    "https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=1200&q=80",
-  "knowledge-lab-a":
-    "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1200&q=80",
-  "knowledge-lab-b":
-    "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80",
-};
-
 const FEATURED_ID = "al-murjan-grand";
 
-export default function ExplorePage() {
-  const featured = getVenue(FEATURED_ID)!;
-  const otherVenues = VENUES.filter((v) => v.id !== FEATURED_ID);
-  const groups = venuesByType();
+export default async function ExplorePage() {
+  // All venue data now comes from Supabase. The lib falls back to in-code
+  // constants if the table is empty / unreachable, so the page never
+  // breaks even before the schema is applied.
+  const [venues, groups] = await Promise.all([getVenues(), venuesByType()]);
+  const featured = venues.find((v) => v.id === FEATURED_ID) ?? venues[0];
 
   return (
     <div className="bg-slate-950">
@@ -42,7 +32,7 @@ export default function ExplorePage() {
               Explore
             </span>
             <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              {VENUES.length} curated venues across Kuwait.
+              {venues.length} curated venues across Kuwait.
             </h1>
             <p className="max-w-2xl text-sm text-slate-400">
               From flagship ballrooms to private boardrooms — every space comes
@@ -59,9 +49,9 @@ export default function ExplorePage() {
         </header>
 
         {/* Featured glass card */}
-        <FeaturedCard venueId={featured.id} />
+        {featured && <FeaturedCard venue={featured} />}
 
-        {/* Masonry-ish grid */}
+        {/* Masonry-ish grid grouped by venue type */}
         <section className="mt-12 space-y-12">
           {groups.map((g) => (
             <div key={g.type} className="space-y-5">
@@ -83,19 +73,18 @@ export default function ExplorePage() {
   );
 }
 
-function FeaturedCard({ venueId }: { venueId: string }) {
-  const venue = getVenue(venueId)!;
-  const image = VENUE_IMAGES[venue.id];
-
+function FeaturedCard({ venue }: { venue: Venue }) {
+  const image = venue.gallery[0];
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white/10 shadow-[0_0_60px_-30px_rgba(229,193,133,0.4)]">
-      {/* Background image */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={image}
-        alt={venue.name}
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt={venue.name}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-slate-950 via-slate-950/70 to-slate-950/30" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-transparent" />
 
@@ -150,8 +139,16 @@ function FeaturedCard({ venueId }: { venueId: string }) {
           </Link>
 
           <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
-            <GlassStat Icon={Users} label="Capacity" value="800" />
-            <GlassStat Icon={Calendar} label="Multi-day" value="Yes" />
+            <GlassStat
+              Icon={Users}
+              label="Capacity"
+              value={String(venue.capacity)}
+            />
+            <GlassStat
+              Icon={Calendar}
+              label="Multi-day"
+              value={venue.supportsTimeSlots ? "Yes" : "Yes"}
+            />
             <GlassStat Icon={Star} label="Rating" value="4.9 / 5" />
           </div>
         </div>
@@ -180,18 +177,17 @@ function GlassStat({
   );
 }
 
-function MasonryGrid({ venues }: { venues: typeof VENUES }) {
+function MasonryGrid({ venues }: { venues: Venue[] }) {
   return (
     <div className="grid auto-rows-[200px] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {venues.map((v, i) => {
-        // Stagger row spans for a masonry feel
         const rowSpan =
           i % 5 === 0
             ? "row-span-2 sm:row-span-2"
             : i % 4 === 0
             ? "row-span-2 sm:row-span-1"
             : "row-span-1";
-        const image = VENUE_IMAGES[v.id];
+        const image = v.gallery[0];
         return (
           <Link
             key={v.id}

@@ -1,10 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  SESSION_COOKIE,
-  SESSION_TTL_SECONDS,
-  makeToken,
-} from "@/lib/auth";
-import { findUserByEmail, toPublic, verifyPassword } from "@/lib/users";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +10,6 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-
   if (!body.email || !body.password) {
     return NextResponse.json(
       { error: "Email and password are required." },
@@ -23,26 +17,32 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = findUserByEmail(body.email);
-  if (!user || !verifyPassword(user, body.password)) {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: body.email,
+    password: body.password,
+  });
+  if (error || !data.user) {
     return NextResponse.json(
-      { error: "Invalid email or password." },
+      { error: error?.message || "Invalid email or password." },
       { status: 401 }
     );
   }
 
-  const token = makeToken(user.id, user.email);
-  const res = NextResponse.json({ user: toPublic(user) });
-  res.cookies.set({
-    name: SESSION_COOKIE,
-    value: token,
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_TTL_SECONDS,
-  });
+  // Pull display name from profile (created by signup trigger).
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("name, phone")
+    .eq("id", data.user.id)
+    .maybeSingle();
 
-  console.log(`[Majlis] LOGIN ${user.email}`);
-  return res;
+  console.log(`[Majlis] LOGIN ${data.user.email}`);
+  return NextResponse.json({
+    user: {
+      id: data.user.id,
+      email: data.user.email,
+      name: profile?.name || data.user.user_metadata?.name || "",
+      phone: profile?.phone ?? data.user.user_metadata?.phone ?? null,
+    },
+  });
 }

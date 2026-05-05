@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set({
-    name: SESSION_COOKIE,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
+  const supabase = createClient();
+  await supabase.auth.signOut();
   console.log(`[Majlis] LOGOUT`);
-  return res;
+  return NextResponse.json({ ok: true });
 }

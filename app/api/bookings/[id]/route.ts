@@ -15,7 +15,7 @@ export async function GET(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
-  const booking = getBooking(params.id);
+  const booking = await getBooking(params.id);
   if (!booking) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
@@ -35,7 +35,7 @@ export async function PATCH(
   if (!body.status || !ALLOWED.includes(body.status)) {
     return NextResponse.json({ error: "Invalid status." }, { status: 400 });
   }
-  const updated = updateBookingStatus(params.id, body.status);
+  const updated = await updateBookingStatus(params.id, body.status);
   if (!updated) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }

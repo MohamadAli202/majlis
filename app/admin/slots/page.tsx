@@ -1,18 +1,28 @@
-import {
-  bookingsForVenueOnDate,
-  listSlotOverrides,
-} from "@/lib/store";
+import { listBookings, listSlotOverrides } from "@/lib/store";
 import { nDaysFromToday } from "@/lib/dates";
-import { VENUES } from "@/lib/venues";
+import { getVenues } from "@/lib/venues.server";
 import SlotManager from "./SlotManager";
+import type { Booking } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default function SlotManagerPage() {
+export default async function SlotManagerPage() {
   const dates = nDaysFromToday(21);
-  const overrides = listSlotOverrides();
+  const [overrides, allBookings, venues] = await Promise.all([
+    listSlotOverrides(),
+    listBookings(),
+    getVenues(),
+  ]);
+  const active = allBookings.filter((b) => b.status !== "cancelled");
 
-  const grid = VENUES.map((v) => ({
+  function venueBookingsOn(venueId: string, date: string): Booking[] {
+    return active.filter(
+      (b) =>
+        b.venueId === venueId && b.dateStart <= date && date <= b.dateEnd
+    );
+  }
+
+  const grid = venues.map((v) => ({
     venueId: v.id,
     name: v.name,
     type: v.type,
@@ -22,7 +32,7 @@ export default function SlotManagerPage() {
         (o) => o.venueId === v.id && o.date === d
       );
       const isClosed = override !== undefined && !override.isAvailable;
-      const venueBookings = bookingsForVenueOnDate(v.id, d);
+      const venueBookings = venueBookingsOn(v.id, d);
       const fullDayBlocked = venueBookings.some(
         (b) => b.timeSlot === "full-day"
       );

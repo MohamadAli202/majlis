@@ -1,5 +1,10 @@
 import type { AddOn } from "./types";
 
+/**
+ * Authoritative seed for the add-ons catalog. Mirrored to Supabase via
+ * supabase/schema.sql. This file is client-safe (no server-only imports);
+ * for live Supabase reads use `lib/addons.server.ts` instead.
+ */
 export const ADD_ONS: AddOn[] = [
   {
     id: "catering",
@@ -50,6 +55,7 @@ export const ADD_ONS: AddOn[] = [
   },
 ];
 
-export function getAddOn(id: string): AddOn | undefined {
+/** Synchronous lookup against the in-code constants. Client-safe. */
+export function getAddOnSync(id: string): AddOn | undefined {
   return ADD_ONS.find((a) => a.id === id);
 }

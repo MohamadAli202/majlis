@@ -3,16 +3,18 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AIAssistant from "@/components/AIAssistant";
 import BookingForm from "./BookingForm";
-import { ADD_ONS, getAddOn } from "@/lib/addons";
-import { getVenue } from "@/lib/venues";
+import { getAddOnSync } from "@/lib/addons";
+import { getAddOns } from "@/lib/addons.server";
+import { getVenue } from "@/lib/venues.server";
 import { calculatePriceSync } from "@/lib/pricing";
 import { bookingsForDate } from "@/lib/store";
 import { getSessionUser } from "@/lib/auth";
+import { daysBetween } from "@/lib/dates";
 import type { TimeSlot } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default function DetailsPage({
+export default async function DetailsPage({
   searchParams,
 }: {
   searchParams: {
@@ -23,14 +25,16 @@ export default function DetailsPage({
     addons?: string;
   };
 }) {
-  const venue = searchParams.venue ? getVenue(searchParams.venue) : undefined;
+  const venue = searchParams.venue
+    ? await getVenue(searchParams.venue)
+    : undefined;
   const start = searchParams.start;
   const end = searchParams.end;
   const slot: TimeSlot = (searchParams.slot ?? "full-day") as TimeSlot;
   const addOnIds = (searchParams.addons ?? "")
     .split(",")
     .filter(Boolean)
-    .filter((id) => getAddOn(id));
+    .filter((id) => getAddOnSync(id));
 
   if (
     !venue ||
@@ -42,14 +46,37 @@ export default function DetailsPage({
     redirect("/booking");
   }
 
+  // Pre-fetch booking counts for every day so the sync pricing engine
+  // can compute the breakdown without re-querying Supabase per day.
+  const days = daysBetween(start, end);
+  const counts = new Map<string, number>();
+  await Promise.all(
+    days.map(async (d) => {
+      const list = await bookingsForDate(d);
+      counts.set(d, list.length);
+    })
+  );
+
   const breakdown = calculatePriceSync({
     venueId: venue.id,
     dateStart: start,
     dateEnd: end,
     timeSlot: venue.supportsTimeSlots ? slot : "full-day",
     addOns: addOnIds,
-    bookingsForDateCount: (d) => bookingsForDate(d).length,
+    bookingsForDateCount: (d) => counts.get(d) ?? 0,
   });
+
+  const [sessionUser, allAddOns] = await Promise.all([
+    getSessionUser(),
+    getAddOns(),
+  ]);
+  const initialUser = sessionUser
+    ? {
+        name: sessionUser.name,
+        phone: sessionUser.phone ?? "",
+        email: sessionUser.email,
+      }
+    : null;
 
   return (
     <>
@@ -73,16 +100,9 @@ export default function DetailsPage({
             dateEnd={end}
             timeSlot={slot}
             addOnIds={addOnIds}
-            allAddOns={ADD_ONS}
+            allAddOns={allAddOns}
             breakdown={breakdown}
-            initialUser={
-              (() => {
-                const u = getSessionUser();
-                return u
-                  ? { name: u.name, phone: u.phone ?? "", email: u.email }
-                  : null;
-              })()
-            }
+            initialUser={initialUser}
           />
         </div>
       </main>

@@ -33,7 +33,10 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign in failed.");
-      show(`Welcome back, ${data.user.name.split(" ")[0]}`, "success");
+      const firstName = (data.user?.name || data.user?.email || "you")
+        .split(" ")[0]
+        .split("@")[0];
+      show(`Welcome back, ${firstName}`, "success");
       router.replace("/");
       router.refresh();
     } catch (err) {

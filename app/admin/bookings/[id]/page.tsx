@@ -4,24 +4,27 @@ import VenueArtwork from "@/components/VenueArtwork";
 import StatusBadge from "@/components/StatusBadge";
 import StatusActions from "./StatusActions";
 import { getBooking } from "@/lib/store";
-import { getVenue } from "@/lib/venues";
-import { getAddOn } from "@/lib/addons";
+import { getVenue } from "@/lib/venues.server";
+import { getAddOns } from "@/lib/addons.server";
 import { formatDateLong, formatDateRange } from "@/lib/dates";
 import { formatKwd } from "@/lib/format";
 import { TIMESLOT_LABELS } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
-export default function BookingDetailPage({
+export default async function BookingDetailPage({
   params,
 }: {
   params: { id: string };
 }) {
-  const booking = getBooking(params.id);
+  const booking = await getBooking(params.id);
   if (!booking) notFound();
-  const venue = getVenue(booking.venueId);
+  const [venue, allAddOns] = await Promise.all([
+    getVenue(booking.venueId),
+    getAddOns(),
+  ]);
   const addOnDetails = booking.addOns
-    .map((id) => getAddOn(id))
+    .map((id) => allAddOns.find((a) => a.id === id))
     .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   return (

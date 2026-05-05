@@ -17,9 +17,9 @@ import type { Booking } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default function MyBookingsPage() {
-  const user = getSessionUser();
-  const bookings = user ? bookingsForUser(user.id) : [];
+export default async function MyBookingsPage() {
+  const user = await getSessionUser();
+  const bookings = user ? await bookingsForUser(user.id) : [];
 
   if (bookings.length === 0) {
     return <EmptyState firstName={user?.name.split(" ")[0]} />;

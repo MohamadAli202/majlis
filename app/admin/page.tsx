@@ -10,14 +10,14 @@ import {
 } from "@/lib/dates";
 import { formatKwd } from "@/lib/format";
 import { TIMESLOT_LABELS, HIGH_DEMAND_THRESHOLD } from "@/lib/pricing";
-import { VENUES } from "@/lib/venues";
+import { getVenues } from "@/lib/venues.server";
 import type { Booking } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminDashboard() {
+export default async function AdminDashboard() {
   const today = todayIso();
-  const all = listBookings();
+  const [all, venues] = await Promise.all([listBookings(), getVenues()]);
 
   const todays = all.filter(
     (b) =>
@@ -70,7 +70,7 @@ export default function AdminDashboard() {
         )
         .map((b) => b.venueId)
     );
-    return venuesBooked.size >= VENUES.length;
+    return venuesBooked.size >= venues.length;
   });
 
   const highDemand = horizon.filter((d) => {

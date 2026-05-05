@@ -1,81 +1,170 @@
-import { newBookingId, newBookingReference, newPaymentReference } from "./ids";
-import { daysBetween, nDaysFromToday, todayIso } from "./dates";
+import { createClient } from "@/lib/supabase/server";
+import { newBookingReference, newPaymentReference } from "./ids";
+import { daysBetween } from "./dates";
 import type {
   Booking,
   BookingStatus,
   SlotOverride,
   TimeSlot,
 } from "./types";
-import { calculatePriceSync } from "./pricing";
 
-interface Store {
-  bookings: Booking[];
-  slotOverrides: SlotOverride[];
+// ─── Row mappers ──────────────────────────────────────────────────────────
+
+interface BookingRow {
+  id: string;
+  reference: string;
+  user_id: string | null;
+  name: string;
+  phone: string;
+  email: string | null;
+  venue_id: string;
+  venue_name: string;
+  venue_type: Booking["venueType"];
+  date_start: string;
+  date_end: string;
+  time_slot: TimeSlot;
+  guests: number | null;
+  add_ons: string[];
+  notes: string | null;
+  base_price: number | string;
+  add_ons_price: number | string;
+  price: number | string;
+  status: BookingStatus;
+  created_at: string;
 }
 
-declare global {
-  // eslint-disable-next-line no-var
-  var __MAJLIS_STORE__: Store | undefined;
-}
-
-function createStore(): Store {
+function rowToBooking(r: BookingRow): Booking {
   return {
-    bookings: seedBookings(),
-    slotOverrides: [],
+    id: r.id,
+    reference: r.reference,
+    userId: r.user_id ?? undefined,
+    name: r.name,
+    phone: r.phone,
+    email: r.email ?? undefined,
+    venueId: r.venue_id,
+    venueName: r.venue_name,
+    venueType: r.venue_type,
+    dateStart: r.date_start,
+    dateEnd: r.date_end,
+    timeSlot: r.time_slot,
+    guests: r.guests ?? undefined,
+    addOns: r.add_ons ?? [],
+    notes: r.notes ?? undefined,
+    basePrice: Number(r.base_price),
+    addOnsPrice: Number(r.add_ons_price),
+    price: Number(r.price),
+    status: r.status,
+    createdAt: r.created_at,
   };
 }
 
-function getStore(): Store {
-  if (!globalThis.__MAJLIS_STORE__) {
-    globalThis.__MAJLIS_STORE__ = createStore();
+const BOOKING_COLUMNS =
+  "id, reference, user_id, name, phone, email, venue_id, venue_name, venue_type, date_start, date_end, time_slot, guests, add_ons, notes, base_price, add_ons_price, price, status, created_at";
+
+// ─── Bookings ─────────────────────────────────────────────────────────────
+
+export async function listBookings(): Promise<Booking[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .order("date_start", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("[store] listBookings:", error.message);
+    return [];
   }
-  return globalThis.__MAJLIS_STORE__;
+  return (data as BookingRow[]).map(rowToBooking);
 }
 
-export function listBookings(): Booking[] {
-  return [...getStore().bookings].sort((a, b) =>
-    `${b.dateStart}T${b.createdAt}`.localeCompare(
-      `${a.dateStart}T${a.createdAt}`
-    )
-  );
+export async function getBooking(id: string): Promise<Booking | undefined> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    console.error("[store] getBooking:", error.message);
+    return undefined;
+  }
+  return data ? rowToBooking(data as BookingRow) : undefined;
 }
 
-export function getBooking(id: string): Booking | undefined {
-  return getStore().bookings.find((b) => b.id === id);
+export async function getBookingByReference(
+  ref: string
+): Promise<Booking | undefined> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .eq("reference", ref)
+    .maybeSingle();
+  if (error) {
+    console.error("[store] getBookingByReference:", error.message);
+    return undefined;
+  }
+  return data ? rowToBooking(data as BookingRow) : undefined;
 }
 
-export function getBookingByReference(ref: string): Booking | undefined {
-  return getStore().bookings.find((b) => b.reference === ref);
+export async function bookingsForDate(date: string): Promise<Booking[]> {
+  const supabase = createClient();
+  // Any booking whose range covers `date` and isn't cancelled.
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .neq("status", "cancelled")
+    .lte("date_start", date)
+    .gte("date_end", date);
+  if (error) {
+    console.error("[store] bookingsForDate:", error.message);
+    return [];
+  }
+  return (data as BookingRow[]).map(rowToBooking);
 }
 
-export function bookingsForDate(date: string): Booking[] {
-  return getStore().bookings.filter(
-    (b) => b.status !== "cancelled" && b.dateStart <= date && date <= b.dateEnd
-  );
-}
-
-export function bookingsForVenueOnDate(
+export async function bookingsForVenueOnDate(
   venueId: string,
   date: string
-): Booking[] {
-  return bookingsForDate(date).filter((b) => b.venueId === venueId);
+): Promise<Booking[]> {
+  const all = await bookingsForDate(date);
+  return all.filter((b) => b.venueId === venueId);
 }
 
-export function isVenueAvailable(
+export async function bookingsForUser(userId: string): Promise<Booking[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(BOOKING_COLUMNS)
+    .eq("user_id", userId)
+    .order("date_start", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("[store] bookingsForUser:", error.message);
+    return [];
+  }
+  return (data as BookingRow[]).map(rowToBooking);
+}
+
+export async function isVenueAvailable(
   venueId: string,
   dateStart: string,
   dateEnd: string,
   timeSlot: TimeSlot
-): boolean {
+): Promise<boolean> {
   const days = daysBetween(dateStart, dateEnd);
-  for (const d of days) {
-    const override = getStore().slotOverrides.find(
-      (s) => s.venueId === venueId && s.date === d
-    );
-    if (override && !override.isAvailable) return false;
+  const overrides = await listSlotOverrides();
 
-    const existing = bookingsForVenueOnDate(venueId, d);
-    for (const b of existing) {
+  for (const d of days) {
+    if (
+      overrides.some(
+        (o) => o.venueId === venueId && o.date === d && !o.isAvailable
+      )
+    ) {
+      return false;
+    }
+    const venueBookings = await bookingsForVenueOnDate(venueId, d);
+    for (const b of venueBookings) {
       if (timeSlot === "full-day" || b.timeSlot === "full-day") return false;
       if (b.timeSlot === timeSlot) return false;
     }
@@ -83,186 +172,7 @@ export function isVenueAvailable(
   return true;
 }
 
-export function addBooking(b: Booking): void {
-  getStore().bookings.push(b);
-}
-
-export function updateBookingStatus(
-  id: string,
-  status: BookingStatus
-): Booking | undefined {
-  const store = getStore();
-  const idx = store.bookings.findIndex((b) => b.id === id);
-  if (idx === -1) return undefined;
-  store.bookings[idx] = { ...store.bookings[idx], status };
-  return store.bookings[idx];
-}
-
-export function listSlotOverrides(): SlotOverride[] {
-  return [...getStore().slotOverrides];
-}
-
-export function getSlotOverride(
-  venueId: string,
-  date: string
-): SlotOverride | undefined {
-  return getStore().slotOverrides.find(
-    (s) => s.venueId === venueId && s.date === date
-  );
-}
-
-export function setSlotAvailable(
-  venueId: string,
-  date: string,
-  isAvailable: boolean
-): SlotOverride[] {
-  const store = getStore();
-  const idx = store.slotOverrides.findIndex(
-    (s) => s.venueId === venueId && s.date === date
-  );
-  if (idx >= 0) {
-    if (isAvailable) {
-      store.slotOverrides.splice(idx, 1);
-    } else {
-      store.slotOverrides[idx] = { venueId, date, isAvailable: false };
-    }
-  } else if (!isAvailable) {
-    store.slotOverrides.push({ venueId, date, isAvailable: false });
-  }
-  return [...store.slotOverrides];
-}
-
-function seedBookings(): Booking[] {
-  const dates = nDaysFromToday(30);
-  const today = todayIso();
-
-  const seeds: Array<{
-    name: string;
-    phone: string;
-    venueId: string;
-    venueName: string;
-    venueType: Booking["venueType"];
-    dateStart: string;
-    dateEnd: string;
-    timeSlot: TimeSlot;
-    addOns: string[];
-    status: BookingStatus;
-    notes?: string;
-    guests?: number;
-  }> = [
-    {
-      name: "Aisha & Yousef",
-      phone: "+96599887766",
-      venueId: "al-murjan-grand",
-      venueName: "Al Murjan Grand Hall",
-      venueType: "wedding",
-      dateStart: dates[3],
-      dateEnd: dates[5],
-      timeSlot: "full-day",
-      addOns: ["catering", "decoration", "av-setup", "event-manager", "valet"],
-      status: "confirmed",
-      guests: 650,
-      notes: "Three-day celebration: henna, ceremony, walima.",
-    },
-    {
-      name: "Knet Innovation Summit",
-      phone: "+96522500900",
-      venueId: "pearl-conference-centre",
-      venueName: "Pearl Conference Centre",
-      venueType: "conference",
-      dateStart: dates[1],
-      dateEnd: dates[1],
-      timeSlot: "full-day",
-      addOns: ["av-setup", "catering"],
-      status: "confirmed",
-      guests: 480,
-    },
-    {
-      name: "Boursa Kuwait Off-site",
-      phone: "+96522991100",
-      venueId: "diwaniya-boardroom",
-      venueName: "Diwaniya Boardroom",
-      venueType: "meeting",
-      dateStart: today,
-      dateEnd: today,
-      timeSlot: "morning",
-      addOns: [],
-      status: "confirmed",
-      guests: 14,
-    },
-    {
-      name: "GUST Faculty Workshop",
-      phone: "+96566554433",
-      venueId: "knowledge-lab-a",
-      venueName: "Knowledge Lab A",
-      venueType: "training",
-      dateStart: today,
-      dateEnd: dates[1],
-      timeSlot: "full-day",
-      addOns: ["catering"],
-      status: "pending",
-      guests: 32,
-    },
-    {
-      name: "Layla & Faisal",
-      phone: "+96599223344",
-      venueId: "al-yasmin-pavilion",
-      venueName: "Al Yasmin Wedding Pavilion",
-      venueType: "wedding",
-      dateStart: dates[10],
-      dateEnd: dates[10],
-      timeSlot: "full-day",
-      addOns: ["decoration", "photography"],
-      status: "confirmed",
-      guests: 280,
-    },
-    {
-      name: "Zain Telecom Town Hall",
-      phone: "+96522880022",
-      venueId: "al-salam-auditorium",
-      venueName: "Al Salam Auditorium",
-      venueType: "conference",
-      dateStart: dates[7],
-      dateEnd: dates[7],
-      timeSlot: "afternoon",
-      addOns: ["av-setup"],
-      status: "pending",
-      guests: 220,
-    },
-  ];
-
-  return seeds.map((s) => {
-    const breakdown = calculatePriceSync({
-      venueId: s.venueId,
-      dateStart: s.dateStart,
-      dateEnd: s.dateEnd,
-      timeSlot: s.timeSlot,
-      addOns: s.addOns,
-      bookingsForDateCount: () => 0,
-    });
-    return {
-      id: newBookingId(),
-      reference: newBookingReference(),
-      name: s.name,
-      phone: s.phone,
-      venueId: s.venueId,
-      venueName: s.venueName,
-      venueType: s.venueType,
-      dateStart: s.dateStart,
-      dateEnd: s.dateEnd,
-      timeSlot: s.timeSlot,
-      guests: s.guests,
-      addOns: s.addOns,
-      notes: s.notes,
-      basePrice: breakdown.venueSubtotal,
-      addOnsPrice: breakdown.addOnsSubtotal,
-      price: breakdown.total,
-      status: s.status,
-      createdAt: new Date().toISOString(),
-    };
-  });
-}
-
+/** Build a booking row payload (without persisting). */
 export function newBookingFrom(input: {
   userId?: string;
   name: string;
@@ -280,9 +190,8 @@ export function newBookingFrom(input: {
   basePrice: number;
   addOnsPrice: number;
   price: number;
-}): Booking {
+}): Omit<Booking, "id" | "createdAt"> & { reference: string } {
   return {
-    id: newBookingId(),
     reference: newBookingReference(),
     userId: input.userId,
     name: input.name,
@@ -301,18 +210,126 @@ export function newBookingFrom(input: {
     addOnsPrice: input.addOnsPrice,
     price: input.price,
     status: "confirmed",
-    createdAt: new Date().toISOString(),
   };
 }
 
-export function bookingsForUser(userId: string): Booking[] {
-  return getStore()
-    .bookings.filter((b) => b.userId === userId)
-    .sort((a, b) =>
-      `${b.dateStart}T${b.createdAt}`.localeCompare(
-        `${a.dateStart}T${a.createdAt}`
-      )
-    );
+export async function addBooking(
+  draft: Omit<Booking, "id" | "createdAt">
+): Promise<Booking | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .insert({
+      reference: draft.reference,
+      user_id: draft.userId ?? null,
+      name: draft.name,
+      phone: draft.phone,
+      email: draft.email ?? null,
+      venue_id: draft.venueId,
+      venue_name: draft.venueName,
+      venue_type: draft.venueType,
+      date_start: draft.dateStart,
+      date_end: draft.dateEnd,
+      time_slot: draft.timeSlot,
+      guests: draft.guests ?? null,
+      add_ons: draft.addOns,
+      notes: draft.notes ?? null,
+      base_price: draft.basePrice,
+      add_ons_price: draft.addOnsPrice,
+      price: draft.price,
+      status: draft.status,
+    })
+    .select(BOOKING_COLUMNS)
+    .single();
+
+  if (error) {
+    console.error("[store] addBooking:", error.message);
+    return null;
+  }
+  return rowToBooking(data as BookingRow);
+}
+
+export async function updateBookingStatus(
+  id: string,
+  status: BookingStatus
+): Promise<Booking | undefined> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("bookings")
+    .update({ status })
+    .eq("id", id)
+    .select(BOOKING_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    console.error("[store] updateBookingStatus:", error.message);
+    return undefined;
+  }
+  return data ? rowToBooking(data as BookingRow) : undefined;
+}
+
+// ─── Slot overrides ───────────────────────────────────────────────────────
+
+interface SlotRow {
+  venue_id: string;
+  date: string;
+  is_available: boolean;
+}
+
+function rowToSlot(r: SlotRow): SlotOverride {
+  return { venueId: r.venue_id, date: r.date, isAvailable: r.is_available };
+}
+
+export async function listSlotOverrides(): Promise<SlotOverride[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("slot_overrides")
+    .select("venue_id, date, is_available");
+  if (error) {
+    console.error("[store] listSlotOverrides:", error.message);
+    return [];
+  }
+  return (data as SlotRow[]).map(rowToSlot);
+}
+
+export async function getSlotOverride(
+  venueId: string,
+  date: string
+): Promise<SlotOverride | undefined> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("slot_overrides")
+    .select("venue_id, date, is_available")
+    .eq("venue_id", venueId)
+    .eq("date", date)
+    .maybeSingle();
+  if (error) {
+    console.error("[store] getSlotOverride:", error.message);
+    return undefined;
+  }
+  return data ? rowToSlot(data as SlotRow) : undefined;
+}
+
+export async function setSlotAvailable(
+  venueId: string,
+  date: string,
+  isAvailable: boolean
+): Promise<SlotOverride[]> {
+  const supabase = createClient();
+  if (isAvailable) {
+    // "available" means no override — remove any existing closure.
+    const { error } = await supabase
+      .from("slot_overrides")
+      .delete()
+      .eq("venue_id", venueId)
+      .eq("date", date);
+    if (error) console.error("[store] setSlotAvailable delete:", error.message);
+  } else {
+    const { error } = await supabase
+      .from("slot_overrides")
+      .upsert({ venue_id: venueId, date, is_available: false });
+    if (error) console.error("[store] setSlotAvailable upsert:", error.message);
+  }
+  return listSlotOverrides();
 }
 
 export { newPaymentReference };
